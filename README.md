@@ -71,3 +71,45 @@ P0 は初版、P1 は追加機能です。
 | P0 | [R03](docs/requirements.md#r03) | [#3 同時変更数と基準別の割合を出力する](https://github.com/AI1411/gitscope/issues/3) | R02 |
 | P1 | [R04](docs/requirements.md#r04) | [#4 マージと一括変更の除外条件を指定できるようにする](https://github.com/AI1411/gitscope/issues/4) | R02 |
 | P1 | [R05](docs/requirements.md#r05) | [#5 共起の根拠となるコミットを表示する](https://github.com/AI1411/gitscope/issues/5) | R03 |
+
+## 操作例
+
+### 集計期間を開始日と終了日で指定できるようにする
+
+```sh
+gitscope . --from 2026-04-01 --to 2026-04-30
+```
+
+現地時刻で両端の日を含む期間を集計し、対象期間とタイムゾーンを表示する。
+
+### ファイルが見つからないときに近いパスを提案する
+
+```sh
+gitscope . --file src/sesion.ts
+```
+
+対象期間の集計済みパスから似た名前を最大3件表示し、コピー可能な指定例を添える。
+
+### 関連ファイルの下限を同時変更件数で指定する
+
+```sh
+gitscope . --file src/auth.ts --min-together 3
+```
+
+同時変更が3件以上の相手だけを残し、除外数を示す。
+
+### 根拠コミットを短縮IDと日付で一覧にする
+
+```sh
+gitscope . --commits --compact
+```
+
+日付とリポジトリ内で一意な短縮IDを新しい順に並べる。
+
+### ランキングと関連ファイルをそれぞれ上位N件に絞る
+
+```sh
+gitscope . --top 10
+```
+
+各一覧に表示上限を適用し、表示件数と総件数を示す。

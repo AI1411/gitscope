@@ -94,3 +94,39 @@ with tempfile.TemporaryDirectory() as d:
     assert "side 1" in run(".")
     assert "side 2" in run(".", "--include-merges")
 print("CLI checks passed")
+
+with tempfile.TemporaryDirectory() as d:
+    os.chdir(d)
+    import datetime
+
+    git("init", "-q")
+    for f in ("session.ts", "auth.ts", "user.ts"):
+        Path(f).touch()
+    git("add", ".")
+    git(
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "-qm",
+        "seed",
+    )
+    today = str(datetime.date.today())
+    s = run(
+        ".",
+        "--from",
+        today,
+        "--to",
+        today,
+        "--commits",
+        "--compact",
+        "--top",
+        "1",
+        "--file",
+        "user.ts",
+    )
+    assert "Showing 1 of 3" in s and "Changed with user.ts" in s and today in s
+    assert "session.ts" in run(".", "--file", "sesion.ts")
+    assert "Filtered 2" in run(".", "--min-together", "2")
+    run(".", "--since", "1d", "--from", today, "--to", today, code=2)
