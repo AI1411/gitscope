@@ -2,14 +2,27 @@
 
 Git の履歴から、変更が集中しているファイルや、同じコミットでよく変更されるファイルの組み合わせを見つけます。修正時にあわせて確認したいテストや関連コードを探すためのツールです。
 
-## ビルドと実行
+## インストール
 
-Linux x86-64、Blood 0.0.26、Clang 16 以上、Python 3.11 以上、Make、Git を使用します。Blood の共有ライブラリを Python 標準ライブラリから呼び出します。初回とソース変更時はリポジトリ直下で以下を実行してください。
+Apple Silicon 搭載の macOS 15 以降に対応しています。ビルドには Xcode Command Line Tools が必要です。
+
+```sh
+brew install ai1411/tap/gitscope
+brew test ai1411/tap/gitscope
+```
+
+Homebrew が Python 3.13 を管理し、Blood 0.0.26 はビルド時だけ使用します。
+
+<details>
+<summary>ソースから開発する場合</summary>
+
+Blood 0.0.26 と Python 3.13 を用意し、リポジトリ直下で実行します。
 
 ```sh
 make check
-./gitscope . --since 90d
 ```
+
+</details>
 
 ## 拡張機能
 
