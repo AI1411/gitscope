@@ -53,4 +53,44 @@ with tempfile.TemporaryDirectory() as d:
     )
     assert "Excluded 1" in run(".")
     assert "bulk0" not in run(".")
+    run(".", "--max-files", "0", code=2)
+    assert "bulk0" in run(".", "--max-files", "101")
+    assert "bulk0" not in run(".", "--max-files", "100")
+    assert (
+        len(
+            [
+                s
+                for s in run(".", "--file", "a", "--commits").splitlines()
+                if len(s.strip()) == 40
+            ]
+        )
+        == 3
+    )
+    head = sp.check_output(["git", "branch", "--show-current"], text=True).strip()
+    git("checkout", "-qb", "topic")
+    Path("side").touch()
+    git("add", "side")
+    git(
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "-qm",
+        "side",
+    )
+    git("checkout", "-q", head)
+    git(
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.org",
+        "merge",
+        "--no-ff",
+        "-qm",
+        "merge",
+        "topic",
+    )
+    assert "side 1" in run(".")
+    assert "side 2" in run(".", "--include-merges")
 print("CLI checks passed")

@@ -2,7 +2,6 @@ namespace gitscope
 
 @export("count_changes")
 pub fn count_changes(paths:[u64], base:u64, mut totals:[u64]) {
-    if paths.len()>100 {return}
     let include=base==0
     for path in paths {
         if path==base {include=true}
