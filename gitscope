@@ -41,12 +41,27 @@ def git(*args):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=Path)
-    p.add_argument("--since", default="90d")
+    import datetime as dt
+
+    p.add_argument("--since")
+    p.add_argument("--from", dest="start_date")
+    p.add_argument("--to", dest="end_date")
+    p.add_argument("--compact", action="store_true")
+    p.add_argument("--top", type=int)
+    p.add_argument("--min-together", type=int, default=1)
     p.add_argument("--file")
     p.add_argument("--include-merges", action="store_true")
     p.add_argument("--commits", action="store_true")
     p.add_argument("--max-files", type=int, default=100)
     a = p.parse_args()
+    if a.compact and not a.commits:
+        p.error("--compact requires --commits")
+    if a.min_together < 1 or (a.top is not None and a.top <= 0):
+        p.error("expected positive limit")
+    if a.start_date or a.end_date:
+        if a.since or not (a.start_date and a.end_date):
+            p.error("use --from YYYY-MM-DD --to YYYY-MM-DD without --since")
+    a.since = a.since or "90d"
     if a.max_files <= 0:
         p.error("expected positive file count")
     if not a.dir.is_dir() or not re.fullmatch("[1-9][0-9]*d", a.since):
@@ -61,6 +76,28 @@ def main():
         p.error("invalid path")
     now = int(time.time())
     start = now - int(a.since[:-1]) * 86400
+    if a.start_date:
+        try:
+            first = dt.date.fromisoformat(a.start_date)
+            last = dt.date.fromisoformat(a.end_date)
+            if first > last:
+                raise ValueError()
+            start = int(dt.datetime.combine(first, dt.time()).timestamp())
+            now = (
+                int(
+                    dt.datetime.combine(
+                        last + dt.timedelta(days=1), dt.time()
+                    ).timestamp()
+                )
+                - 1
+            )
+        except (ValueError, OverflowError):
+            p.error("try --from 2026-04-01 --to 2026-04-30")
+        print(
+            "Period",
+            dt.datetime.fromtimestamp(start).astimezone(),
+            dt.datetime.fromtimestamp(now).astimezone(),
+        )
     head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], capture_output=True)
     if head.returncode:
         print("No commits")
@@ -113,10 +150,28 @@ def main():
         return sorted(d, key=lambda k: (-d[k], k))
 
     hits = stats(0)
+    if a.file and a.file not in hits:
+        import difflib
+        import shlex
+
+        print("No changes for", safe(a.file))
+        if Path(a.file).exists():
+            print("Try a wider date range")
+        else:
+            for path in difflib.get_close_matches(a.file, sorted(hits), n=3):
+                print("Try --file", shlex.quote(safe(path)))
+        return
     if not hits:
         print("No changes")
         return
-    for f in order(hits):
+
+    def limited(values):
+        items = order(values)[: a.top]
+        if a.top:
+            print("Showing", len(items), "of", len(values))
+        return items
+
+    for f in limited(hits):
         print(safe(f), hits[f])
     name = a.file or order(hits)[0]
     if name not in hits:
@@ -126,16 +181,25 @@ def main():
     paired = stats(ids[name])
     total = hits[name]
     reasons = {}
-    for _, oid, paths in sorted(evidence):
+    for timestamp, oid, paths in sorted(evidence):
         if ids[name] in paths:
             for i in paths:
                 if i != ids[name]:
-                    reasons.setdefault(i, []).append(oid)
-    for f in order(paired):
+                    reasons.setdefault(i, []).append((-timestamp, oid))
+    filtered = {k: v for k, v in paired.items() if v >= a.min_together}
+    print("Base commits", total, "Filtered", len(paired) - len(filtered))
+    for f in limited(filtered):
         n = paired[f]
         print(safe(f), f"{n}/{total}", str(percentage(n, total)) + "%")
-        for oid in reasons.get(ids[f], []):
-            print("  ", oid)
+        for timestamp, oid in reasons.get(ids[f], []):
+            if a.compact:
+                print(
+                    "  ",
+                    dt.date.fromtimestamp(timestamp),
+                    git("rev-parse", "--short", oid).decode().strip(),
+                )
+            else:
+                print("  ", oid)
 
 
 if __name__ == "__main__":
