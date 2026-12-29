@@ -1,0 +1,28 @@
+namespace gitscope
+
+@export("count_changes")
+pub fn count_changes(paths:[u64], base:u64, mut totals:[u64]) {
+    if paths.len()>100 {return}
+    let include=base==0
+    for path in paths {
+        if path==base {include=true}
+    }
+    if include {
+        for path in paths {
+            if path!=base && path<totals.len() {totals[path]+=1}
+        }
+    }
+}
+
+@export("percentage")
+pub fn percentage(n:u64,total:u64)->u64 {
+    if total==0 {0} else {(100*n+total/2)/total}
+}
+
+test "conditional counts" {
+    let totals=[0u64,0u64,0u64]
+    count_changes([1,2],1,mut totals)
+    count_changes([2],1,mut totals)
+    assert totals[1]==0 && totals[2]==1
+    assert percentage(18,24)==75 && percentage(1,8)==13
+}

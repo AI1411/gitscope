@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+lib = ctypes.CDLL(str(Path(__file__).resolve().with_name("core.so")))
+
+
+def bind(name, *types):
+    f = getattr(lib, name)
+    f.restype = ctypes.c_uint64
+    f.argtypes = types
+    return f
+
+
+U = ctypes.c_uint64
+S = ctypes.c_char_p
+
+
+def safe(s):
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in str(s))
+
+
+import argparse
+import re
+import subprocess
+import time
+
+P = ctypes.POINTER(U)
+count = bind("count_changes", P, U, U, P, U)
+count.restype = None
+percentage = bind("percentage", U, U)
+
+
+def git(*args):
+    r = subprocess.run(["git", *args], capture_output=True)
+    if r.returncode:
+        raise OSError("git failed")
+    return r.stdout
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("dir", type=Path)
+    p.add_argument("--since", default="90d")
+    p.add_argument("--file")
+    a = p.parse_args()
+    if not a.dir.is_dir() or not re.fullmatch("[1-9][0-9]*d", a.since):
+        p.error("invalid input")
+    os.chdir(a.dir)
+    try:
+        root = git("rev-parse", "--show-toplevel")[:-1]
+    except OSError:
+        p.error("expected Git worktree")
+    os.chdir(root)
+    if a.file and (os.path.isabs(a.file) or ".." in Path(a.file).parts):
+        p.error("invalid path")
+    now = int(time.time())
+    start = now - int(a.since[:-1]) * 86400
+    head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], capture_output=True)
+    if head.returncode:
+        print("No commits")
+        return
+    commits = []
+    ids = {}
+    excluded = 0
+    for line in git(
+        "rev-list", "--parents", "--timestamp", head.stdout.strip()
+    ).splitlines():
+        t, oid, *parents = line.split()
+        if not start <= int(t) <= now:
+            continue
+        if len(parents) > 1:
+            excluded += 1
+            continue
+        names = set(
+            git(
+                "diff-tree",
+                "--root",
+                "--no-renames",
+                "-r",
+                "--name-only",
+                "--no-commit-id",
+                "-z",
+                oid,
+            ).split(b"\0")[:-1]
+        )
+        if len(names) > 100:
+            excluded += 1
+            continue
+        commits.append(
+            (U * len(names))(
+                *(ids.setdefault(os.fsdecode(f), len(ids) + 1) for f in names)
+            )
+        )
+    print("Excluded", excluded)
+
+    def stats(base):
+        totals = (U * (len(ids) + 1))()
+        for c in commits:
+            count(c, len(c), base, totals, len(totals))
+        return {f: totals[i] for f, i in ids.items() if totals[i]}
+
+    def order(d):
+        return sorted(d, key=lambda k: (-d[k], k))
+
+    hits = stats(0)
+    if not hits:
+        print("No changes")
+        return
+    for f in order(hits):
+        print(safe(f), hits[f])
+    name = a.file or order(hits)[0]
+    if name not in hits:
+        print("No changes for", safe(name))
+        return
+    print("Changed with", safe(name))
+    paired = stats(ids[name])
+    total = hits[name]
+    for f in order(paired):
+        n = paired[f]
+        print(safe(f), f"{n}/{total}", str(percentage(n, total)) + "%")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except OSError as e:
+        print(safe(e), file=sys.stderr)
+        sys.exit(1)

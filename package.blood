@@ -1,0 +1,5 @@
+Package {
+    name: "gitscope"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["count_changes","percentage"] }
+}
