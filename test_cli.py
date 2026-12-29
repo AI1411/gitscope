@@ -39,4 +39,18 @@ with tempfile.TemporaryDirectory() as d:
     assert "3/4 75%" in run(".", "--file", "a")
     assert "3/3 100%" in run(".", "--file", "b c\nx")
     assert "Changed with" not in run(".", "--file", "z")
+    for i in range(101):
+        Path("bulk" + str(i)).touch()
+    git("add", ".")
+    git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "-qm",
+        "bulk",
+    )
+    assert "Excluded 1" in run(".")
+    assert "bulk0" not in run(".")
 print("CLI checks passed")

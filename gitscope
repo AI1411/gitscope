@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
+import argparse
 import ctypes
 import os
+import re
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 lib = ctypes.CDLL(str(Path(__file__).resolve().with_name("core.so")))
@@ -15,17 +19,11 @@ def bind(name, *types):
 
 
 U = ctypes.c_uint64
-S = ctypes.c_char_p
 
 
 def safe(s):
     return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in str(s))
 
-
-import argparse
-import re
-import subprocess
-import time
 
 P = ctypes.POINTER(U)
 count = bind("count_changes", P, U, U, P, U)
