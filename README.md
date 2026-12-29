@@ -31,3 +31,19 @@ src/auth/cookies.ts                6/24  25%
 - [ ] 同時に変更されるファイルの組み合わせを、件数と割合で表示する
 - [ ] 大規模な一括変更やマージコミットを集計から除外できるようにする
 - [ ] 集計結果から対象コミットをたどれるようにする
+
+## 設計と実装タスク
+
+[要件定義](docs/requirements.md) · [詳細設計](docs/design.md) · [Issue 一覧](https://github.com/AI1411/gitscope/issues)
+
+P0 は初版、P1 は後続の拡張です。
+
+<a name="tasks"></a>
+
+| 優先度 | 要件 | タスク | 先行要件 |
+| --- | --- | --- | --- |
+| P0 | [R01](docs/requirements.md#r01) | [#1 期間を指定して Git の変更履歴を取得する](https://github.com/AI1411/gitscope/issues/1) | なし |
+| P0 | [R02](docs/requirements.md#r02) | [#2 変更件数ランキングと基準ファイルを決める](https://github.com/AI1411/gitscope/issues/2) | R01 |
+| P0 | [R03](docs/requirements.md#r03) | [#3 同時変更数と基準別の割合を出力する](https://github.com/AI1411/gitscope/issues/3) | R02 |
+| P1 | [R04](docs/requirements.md#r04) | [#4 マージと一括変更の除外条件を指定できるようにする](https://github.com/AI1411/gitscope/issues/4) | R02 |
+| P1 | [R05](docs/requirements.md#r05) | [#5 共起の根拠となるコミットを表示する](https://github.com/AI1411/gitscope/issues/5) | R03 |
